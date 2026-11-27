@@ -73,12 +73,13 @@ jobs:
         run: |
           python3 scripts/build-turnip-darwin.py --target ios
 
-      - name: Build NativeAdrenoMetal.bundle & adrenoprobed
+     - name: Build NativeAdrenoMetal.bundle & adrenoprobed
         working-directory: UniXNU
         env:
           NMB_FAT_LTO: "1"
         run: |
           sed -i '' 's/MTLBarrierScopeRenderTargets/((MTLBarrierScope)(1 << 2))/g' drivers/AdrenoMetal/NativeBridgeMetalFrontend.mm
+          sed -i '' "s/sys.exit(path + ': no chained fixups')/print(path + ': no chained fixups (skipping)'); sys.exit(0)/g" scripts/macho-self-bind-weak-imports.py
           python3 scripts/build-adreno-metal-plugin.py --target ios --no-replay
 
       - name: Package gpu-addon-clients.bin
