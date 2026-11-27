@@ -84,7 +84,7 @@ jobs:
         working-directory: UniXNU
         run: |
           mkdir -p out-artifact
-          python3 scripts/make-gpu-addon.py --publish --clients iconservicesagent,Preferences out-artifact/gpu-addon-clients.bin
+          python3 scripts/make-gpu-addon.py --publish out-artifact/gpu-addon-clients.bin
           cp build/adreno-metal-plugin/trust.json out-artifact/
           cp -R build/adreno-metal-plugin/NativeAdrenoMetal.bundle out-artifact/
           cp build/mesa-tu-ios/src/freedreno/vulkan/libvulkan_freedreno.dylib out-artifact/
