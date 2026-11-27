@@ -1,0 +1,93 @@
+name: Build iOS 17 Turnip Metal Plugin
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-gpu-metal:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Clone UniXNU core and GPU submodules
+        run: |
+          git clone --depth 1 https://github.com/UniXNU/UniXNU.git UniXNU
+          cd UniXNU
+          git submodule update --init --depth 1 \
+            drivers/AdrenoMetal \
+            kits/AdrenoFirmware \
+            kits/AdrenoPM4 \
+            kits/ArmSmmu4K
+
+      - name: Install build dependencies (meson, ninja, glslang, bison, llvm, rust iOS target)
+        run: |
+          brew install meson ninja glslang bison llvm pkg-config cmake
+          python3 -m pip install --break-system-packages mako pyyaml packaging
+          rustup target add aarch64-apple-ios
+          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch pinned Mesa and metal2vulkan sources
+        working-directory: UniXNU
+        run: |
+          python3 - << 'EOF'
+          import json, subprocess
+          from pathlib import Path
+
+          def sh(cmd, cwd=None):
+              print("+", " ".join(map(str, cmd)), flush=True)
+              subprocess.run(cmd, cwd=cwd, check=True)
+
+          # 1. Pinned Mesa + 26 recorded patches
+          mesa_cfg = json.loads(Path("scripts/data/adreno-compiler-inputs.json").read_text())
+          mesa_dir = Path(".cache/mesa-work")
+          mesa_dir.parent.mkdir(parents=True, exist_ok=True)
+          repo = mesa_cfg["mesa"].get("mirror") or mesa_cfg["mesa"]["repository"]
+          commit = mesa_cfg["mesa"]["commit"]
+          sh(["git", "init", str(mesa_dir)])
+          sh(["git", "-C", str(mesa_dir), "remote", "add", "origin", repo])
+          sh(["git", "-C", str(mesa_dir), "sparse-checkout", "init", "--cone"])
+          sh(["git", "-C", str(mesa_dir), "sparse-checkout", "set", *mesa_cfg["mesa"]["sparse_directories"]])
+          sh(["git", "-C", str(mesa_dir), "fetch", "--depth", "1", "origin", commit])
+          sh(["git", "-C", str(mesa_dir), "checkout", "--detach", "FETCH_HEAD"])
+          for patch in mesa_cfg["patches"]:
+              sh(["git", "-C", str(mesa_dir), "apply", str(Path(patch).resolve())])
+
+          # 2. Pinned metal2vulkan translator
+          m2v_cfg = json.loads(Path("scripts/data/gpu-metal-vulkan-inputs.json").read_text())["translator"]
+          m2v_dir = Path(".cache/gpu-reference/metal2vulkan")
+          m2v_dir.parent.mkdir(parents=True, exist_ok=True)
+          m2v_repo = m2v_cfg.get("repository") or m2v_cfg.get("url")
+          m2v_commit = m2v_cfg["commit"]
+          sh(["git", "init", str(m2v_dir)])
+          sh(["git", "-C", str(m2v_dir), "remote", "add", "origin", m2v_repo])
+          sh(["git", "-C", str(m2v_dir), "fetch", "--depth", "1", "origin", m2v_commit])
+          sh(["git", "-C", str(m2v_dir), "checkout", "--detach", "FETCH_HEAD"])
+          EOF
+
+      - name: Build Turnip Vulkan for iOS 17 (arm64)
+        working-directory: UniXNU
+        run: |
+          python3 scripts/build-turnip-darwin.py --target ios
+
+      - name: Build NativeAdrenoMetal.bundle & adrenoprobed
+        working-directory: UniXNU
+        env:
+          NMB_FAT_LTO: "1"
+        run: |
+          python3 scripts/build-adreno-metal-plugin.py --target ios
+
+      - name: Package gpu-addon-clients.bin
+        working-directory: UniXNU
+        run: |
+          mkdir -p out-artifact
+          python3 scripts/make-gpu-addon.py --publish --clients iconservicesagent,Preferences out-artifact/gpu-addon-clients.bin
+          cp build/adreno-metal-plugin/trust.json out-artifact/
+          cp -R build/adreno-metal-plugin/NativeAdrenoMetal.bundle out-artifact/
+          cp build/mesa-tu-ios/src/freedreno/vulkan/libvulkan_freedreno.dylib out-artifact/
+          ls -lh out-artifact/
+
+      - name: Upload GPU Metal artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: elish-gpu-metal-ios17
+          path: UniXNU/out-artifact/
