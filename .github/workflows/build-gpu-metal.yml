@@ -13,6 +13,7 @@ jobs:
           git clone --depth 1 https://github.com/UniXNU/UniXNU.git UniXNU
           cd UniXNU
           git submodule update --init --depth 1 \
+            drivers/Adreno740 \
             drivers/AdrenoMetal \
             kits/AdrenoFirmware \
             kits/AdrenoPM4 \
