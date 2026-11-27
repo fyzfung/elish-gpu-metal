@@ -41,7 +41,6 @@ jobs:
               print("+", " ".join(map(str, cmd)), flush=True)
               subprocess.run(cmd, cwd=cwd, check=True)
 
-          # 1. Pinned Mesa + 26 recorded patches
           mesa_cfg = json.loads(Path("scripts/data/adreno-compiler-inputs.json").read_text())
           mesa_dir = Path(".cache/mesa-work")
           mesa_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -56,7 +55,6 @@ jobs:
           for patch in mesa_cfg["patches"]:
               sh(["git", "-C", str(mesa_dir), "apply", str(Path(patch).resolve())])
 
-          # 2. Pinned metal2vulkan translator
           m2v_cfg = json.loads(Path("scripts/data/gpu-metal-vulkan-inputs.json").read_text())["translator"]
           m2v_dir = Path(".cache/gpu-reference/metal2vulkan")
           m2v_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -73,7 +71,7 @@ jobs:
         run: |
           python3 scripts/build-turnip-darwin.py --target ios
 
-     - name: Build NativeAdrenoMetal.bundle & adrenoprobed
+      - name: Build NativeAdrenoMetal.bundle & adrenoprobed
         working-directory: UniXNU
         env:
           NMB_FAT_LTO: "1"
