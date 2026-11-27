@@ -21,7 +21,7 @@ jobs:
 
       - name: Install build dependencies (meson, ninja, glslang, bison, llvm, rust iOS target)
         run: |
-          brew install glslang bison llvm pkg-config cmake
+          brew install glslang shaderc spirv-tools bison llvm pkg-config cmake
           python3 -m venv UniXNU/.cache/mesa-venv
           UniXNU/.cache/mesa-venv/bin/pip install meson ninja mako pyyaml packaging
           rustup target add aarch64-apple-ios
