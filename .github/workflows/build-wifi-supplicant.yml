@@ -23,8 +23,7 @@ jobs:
           sed -i '' 's/arm64e-apple-ios27.0/arm64-apple-ios17.0/g' tools/build-supplicant.py
           python3 tools/build-supplicant.py --target ios
           mkdir -p out-wifi
-          BIN=$(find out -name "unixnu-wpa_supplicant" -type f | head -n 1)
-          cp "$BIN" out-wifi/unixnu-wpa_supplicant
+          cp out/wpa-ios/bin/wpa_supplicant out-wifi/unixnu-wpa_supplicant
           chmod 0755 out-wifi/unixnu-wpa_supplicant
           cat > out-wifi/entitlements.plist << 'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
