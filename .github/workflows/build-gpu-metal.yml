@@ -10,10 +10,9 @@ jobs:
     steps:
       - name: Clone UniXNU core and GPU submodules
         run: |
-          git clone --depth 1 https://github.com/UniXNU/UniXNU.git UniXNU
+          git clone --filter=blob:none https://github.com/UniXNU/UniXNU.git UniXNU
           cd UniXNU
-          git fetch --depth 1 origin 62be7bc
-          git checkout --detach FETCH_HEAD
+          git checkout --detach 62be7bc
           git submodule update --init --depth 1 \
             drivers/Adreno740 \
             drivers/AdrenoMetal \
