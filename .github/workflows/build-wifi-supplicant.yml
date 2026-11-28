@@ -1,0 +1,41 @@
+name: Build iOS 17 unixnu-wpa_supplicant
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-supplicant:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Clone Ath12kWifi and fetch hostap
+        run: |
+          git clone --depth 1 https://github.com/UniXNU/Ath12kWifi.git Ath12kWifi
+          cd Ath12kWifi
+          python3 tools/fetch-sources.py
+
+      - name: Build and ad-hoc sign unixnu-wpa_supplicant for iOS 17 (arm64)
+        working-directory: Ath12kWifi
+        run: |
+          sed -i '' 's/arm64e-apple-ios27.0/arm64-apple-ios17.0/g' tools/build-supplicant.py
+          python3 tools/build-supplicant.py --target ios
+          mkdir -p out-wifi
+          BIN=$(find out -name "unixnu-wpa_supplicant" -type f | head -n 1)
+          cp "$BIN" out-wifi/unixnu-wpa_supplicant
+          chmod 0755 out-wifi/unixnu-wpa_supplicant
+          cat > out-wifi/entitlements.plist << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>com.apple.private.security.no-container</key><true/>
+          </dict></plist>
+          EOF
+          codesign --force --sign - --pagesize 4096 --identifier org.unixnu.wifi.supplicant --entitlements out-wifi/entitlements.plist out-wifi/unixnu-wpa_supplicant
+          codesign -dvvv out-wifi/unixnu-wpa_supplicant 2>&1 | grep -E "Identifier|CDHash" || true
+          ls -lh out-wifi/
+
+      - name: Upload unixnu-wpa_supplicant artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: elish-wifi-supplicant-ios17
+          path: Ath12kWifi/out-wifi/unixnu-wpa_supplicant
