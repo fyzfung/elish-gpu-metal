@@ -1,0 +1,41 @@
+name: Build BlueTool and T970Audio HAL (iOS 17 arm64)
+on:
+  push:
+    paths:
+      - '.github/workflows/build-bt-audio.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Clone QcaBluetooth and UniXNU-gts7xlwifi
+        run: |
+          git clone --depth 1 https://github.com/UniXNU/QcaBluetooth.git QcaBluetooth
+          git clone --depth 1 https://github.com/rui12366B/UniXNU-gts7xlwifi.git UniXNU-gts7xlwifi
+
+      - name: Build and sign BlueTool (arm64-apple-ios17.0)
+        run: |
+          mkdir -p out/bt-audio/bt-bin
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang -target arm64-apple-ios17.0 -isysroot "$SDK" \
+            -O2 -Wall -Wextra -Werror -fblocks -fstack-protector-strong \
+            QcaBluetooth/userland/BlueTool.c -o out/bt-audio/bt-bin/BlueTool
+          chmod 0755 out/bt-audio/bt-bin/BlueTool
+          python3 -c "import plistlib; open('out/bt-ent.plist','wb').write(plistlib.dumps({'com.apple.private.security.no-container': True}))"
+          codesign --force --sign - --pagesize 4096 \
+            --identifier org.unixnu.bluetooth.BlueTool \
+            --entitlements out/bt-ent.plist out/bt-audio/bt-bin/BlueTool
+          codesign --display --verbose=4 out/bt-audio/bt-bin/BlueTool 2>&1 | tee out/bt-audio/bluetool-codesign.txt
+
+      - name: Build and sign T970Audio.driver HAL (arm64-apple-ios17.0)
+        run: |
+          python3 UniXNU-gts7xlwifi/scripts/build-t970-audio-hal.py out/audio-hal
+          cp -R out/audio-hal/stage/T970Audio.driver out/bt-audio/
+          cp out/audio-hal/trust.json out/bt-audio/audio-trust.json
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: elish-bt-audio-ios17
+          path: out/bt-audio/
