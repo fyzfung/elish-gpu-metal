@@ -12,6 +12,8 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/UniXNU/UniXNU.git UniXNU
           cd UniXNU
+          git fetch --depth 1 origin 62be7bc
+          git checkout --detach FETCH_HEAD
           git submodule update --init --depth 1 \
             drivers/Adreno740 \
             drivers/AdrenoMetal \
@@ -78,6 +80,7 @@ jobs:
         run: |
           sed -i '' 's/MTLBarrierScopeRenderTargets/((MTLBarrierScope)(1 << 2))/g' drivers/AdrenoMetal/NativeBridgeMetalFrontend.mm
           sed -i '' "s/sys.exit(path + ': no chained fixups')/print(path + ': no chained fixups (skipping)'); sys.exit(0)/g" scripts/macho-self-bind-weak-imports.py
+          sed -i '' 's/if(!strcmp(name,"supportsExtendedXR10Formats") && (!strstr(getprogname(),"Poster") || !strcmp(getprogname(),"PosterBoard")))value=0;/if(!strcmp(name,"supportsExtendedXR10Formats"))value=0;/g' drivers/AdrenoMetal/NativeAdrenoMetalPlugin.mm
           python3 scripts/build-adreno-metal-plugin.py --target ios --no-replay
 
       - name: Package gpu-addon-clients.bin
